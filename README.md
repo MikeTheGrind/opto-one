@@ -19,7 +19,7 @@ A modern optical leveling-amplifier audio plugin inspired by classic opto compre
 - Smoothed gain-reduction telemetry in dB, displayed by the custom analog-style VU meter.
 - Calibratable tube-inspired output stage with asymmetry and independent second/third harmonic controls.
 - Optional deterministic, bandwidth-limited analog-noise generator.
-- Selectable 2x/4x JUCE polyphase-IIR oversampling around the detector and nonlinear output stage; dry and wet paths use matched filters, with plugin latency reported to the host.
+- Selectable 2x/4x JUCE polyphase-IIR oversampling around the detector and nonlinear output stage; dry and wet paths use matched filters, with a fixed maximum latency reported to the host and a preallocated compensation delay for the shorter mode. Mode changes reset the newly selected DSP path and use a 10 ms transition ramp.
 - Standalone audio-quality tests for THD/harmonics, noise repeatability, passband gain, stereo correlation, and transient bounds.
 
 ## Controls
