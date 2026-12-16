@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 
 namespace
 {
@@ -116,7 +117,7 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
 juce::AudioProcessorEditor* OptoOneAudioProcessor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new OptoOneAudioProcessorEditor (*this);
 }
 
 void OptoOneAudioProcessor::getStateInformation (juce::MemoryBlock& destination)
