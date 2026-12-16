@@ -1,4 +1,5 @@
 #include "../Source/DSP/OptoEnvelope.h"
+#include "../Source/DSP/StereoOptoEngine.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -90,6 +91,35 @@ void testCompressAndLimitModes()
     expect (limitGr > compressGr, "Limit mode applies a firmer gain-reduction curve than Compress");
     expect (std::isfinite (limitGr) && limitGr >= 0.0f, "limiter gain reduction remains finite and non-negative");
 }
+
+void testOpticalCellNonlinearity()
+{
+    opto::OptoEnvelope detector;
+    detector.prepare (48000.0);
+    for (int i = 0; i < 96000; ++i)
+        detector.process (0.85f, -18.0f, 4.0f, 6.0f);
+    expect (detector.getOpticalMemory() > 0.5f, "sustained illumination charges optical memory");
+    expect (detector.getCellResistance() > 0.0f && detector.getCellResistance() < 1.0f,
+            "optical cell resistance falls smoothly under illumination");
+    expect (std::isfinite (detector.getGainReductionDb()), "optical cell output remains finite");
+}
+
+void testStereoLinking()
+{
+    opto::StereoOptoEngine linked, unlinked;
+    linked.prepare (48000.0);
+    unlinked.prepare (48000.0);
+    opto::StereoGainReduction linkedResult, unlinkedResult;
+    for (int i = 0; i < 96000; ++i)
+    {
+        linkedResult = linked.process (0.9f, 0.1f, 1.0f, -18.0f, 4.0f, 6.0f, opto::OptoEnvelope::Mode::compress);
+        unlinkedResult = unlinked.process (0.9f, 0.1f, 0.0f, -18.0f, 4.0f, 6.0f, opto::OptoEnvelope::Mode::compress);
+    }
+    expect (std::abs (linkedResult.leftDb - linkedResult.rightDb) < 0.001f,
+            "100 percent stereo link applies identical gain reduction to L/R");
+    expect (unlinkedResult.leftDb > unlinkedResult.rightDb + 0.5f,
+            "0 percent stereo link retains independent channel gain reduction");
+}
 } // namespace
 
 int main()
@@ -98,6 +128,8 @@ int main()
     testThresholdAndRatio();
     testProgramDependentRelease();
     testCompressAndLimitModes();
+    testOpticalCellNonlinearity();
+    testStereoLinking();
     if (failures != 0)
     {
         std::cerr << failures << " test(s) failed\n";
