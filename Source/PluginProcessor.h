@@ -47,6 +47,10 @@ private:
     int latencyCompensationWriteIndex = 0;
     int latencyCompensationSamples2x = 0;
     int latencyCompensationSamples4x = 0;
+    bool previousOversamplingMode4x = false;
+    int modeTransitionFadeRemaining = 0;
+    int modeTransitionFadeLength = 441;
+    float lastOutputLeft = 0.0f, lastOutputRight = 0.0f;
     std::atomic<float> gainReductionMeterDb { 0.0f };
     float smoothedMeterDb = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptoOneAudioProcessor)
