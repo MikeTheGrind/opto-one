@@ -56,7 +56,7 @@ public:
         if (mode == Mode::limit)
         {
             // Limiting uses a steeper transfer curve and a firmer soft-knee ceiling.
-            targetReduction = softKneeReduction (overDb, knee * 0.5f, 20.0f);
+            targetReduction = softKneeReduction (overDb, knee * 0.5f, 1.0f - 1.0f / 20.0f);
         }
         else
         {
