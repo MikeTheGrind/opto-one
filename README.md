@@ -19,6 +19,7 @@ A modern optical leveling-amplifier audio plugin inspired by classic opto compre
 - Smoothed gain-reduction telemetry in dB, displayed by the custom analog-style VU meter.
 - Calibratable tube-inspired output stage with asymmetry and independent second/third harmonic controls.
 - Optional deterministic, bandwidth-limited analog-noise generator.
+- Selectable 2x/4x JUCE polyphase-IIR oversampling around the detector and nonlinear output stage; dry and wet paths use matched filters, with plugin latency reported to the host.
 - Standalone audio-quality tests for THD/harmonics, noise repeatability, passband gain, stereo correlation, and transient bounds.
 
 ## Controls
@@ -35,6 +36,7 @@ A modern optical leveling-amplifier audio plugin inspired by classic opto compre
 | Third Harmonic | Additional H3 content |
 | Analog Noise | Enables the low-level noise floor |
 | Noise Level | Noise amplitude in dBFS |
+| Oversampling | 2x or 4x internal processing rate |
 | Stereo Link | Blends independent and common stereo detector behavior |
 
 ## Build
@@ -57,7 +59,8 @@ On macOS, the project builds VST3 and AU. On Windows, it builds VST3 and Standal
 - `Source/PluginProcessor.*` — audio processing, parameter state, and meter telemetry.
 - `Source/PluginEditor.*` — modern editor and live gain-reduction meter.
 - `Tests/OptoEnvelopeTests.cpp` — standalone compressor and stereo behavior tests.
-- `Tests/AudioQualityTests.cpp` — offline audio-quality measurements and regression tests.
+- `Tests/AudioQualityTests.cpp` — output-stage THD, noise, response, and transient tests.
+- `Tests/OversamplingQualityTests.cpp` — oversampling alias rejection, frequency sweep, stereo correlation, and THD comparisons at multiple sample rates.
 
 All audio processing must remain real-time safe: do not allocate memory, perform file/network I/O, or take blocking locks in the audio callback.
 
