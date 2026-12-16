@@ -38,7 +38,10 @@ juce_generate_juce_header(OPTO_ONE)
 target_sources(OPTO_ONE PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
+    Source/PluginEditor.cpp
+    Source/PluginEditor.h
     Source/DSP/OptoEnvelope.h
+    Source/DSP/StereoOptoEngine.h
 )
 
 target_compile_features(OPTO_ONE PRIVATE cxx_std_20)
