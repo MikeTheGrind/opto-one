@@ -64,6 +64,8 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const auto mix = parameters.getRawParameterValue (mixId)->load() / 100.0f;
     const auto drive = parameters.getRawParameterValue (driveId)->load() / 100.0f;
     const auto mode = parameters.getRawParameterValue (modeId)->load();
+    const auto thresholdDb = -24.0f + peakReduction * 18.0f;
+    const auto ratio = 3.0f + peakReduction * 3.0f;
     const auto makeupDb = (gainControl - 0.5f) * 24.0f;
     const auto makeup = dbToGain (makeupDb);
 
@@ -71,14 +73,13 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     {
         auto* wet = buffer.getWritePointer (channel);
         const auto* dry = dryBuffer.getReadPointer (channel);
+        const auto compressorMode = mode >= 0.5f ? opto::OptoEnvelope::Mode::limit
+                                                 : opto::OptoEnvelope::Mode::compress;
         for (int sample = 0; sample < samples; ++sample)
         {
             const auto input = wet[sample];
-            const auto detectorLevel = std::abs (input) * (1.0f + peakReduction * 9.0f);
-            const auto level = envelope[channel].process (detectorLevel, 10.0f, 80.0f, 900.0f);
-            const auto threshold = mode >= 0.5f ? 0.48f : 0.62f;
-            const auto reduction = std::clamp ((level - threshold) * (1.2f + peakReduction * 3.0f), 0.0f, 0.85f);
-            auto processed = input * (1.0f - reduction) * makeup;
+            const auto reductionDb = envelope[channel].process (std::abs (input), thresholdDb, ratio, 6.0f, compressorMode);
+            auto processed = input * dbToGain (-reductionDb) * makeup;
             const auto driveAmount = 1.0f + drive * 3.0f;
             processed = std::tanh (processed * driveAmount) / std::tanh (driveAmount);
             wet[sample] = dry[sample] * (1.0f - mix) + processed * mix;
