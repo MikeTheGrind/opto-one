@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
 
+#include <cmath>
+
 namespace
 {
 const auto background = juce::Colour::fromRGB (22, 25, 30);
@@ -75,7 +77,7 @@ OptoOneAudioProcessorEditor::OptoOneAudioProcessorEditor (OptoOneAudioProcessor&
 {
     setSize (760, 580);
     setResizable (true, true);
-    setResizeLimits (650, 500, 1100, 760);
+    setResizeLimits (650, 580, 1100, 760);
 
     title.setText ("OPTO ONE", juce::dontSendNotification);
     title.setFont (juce::Font (24.0f, juce::Font::bold));
