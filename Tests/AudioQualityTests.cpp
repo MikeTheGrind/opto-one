@@ -75,6 +75,34 @@ void testNoiseRepeatability (int& failures)
     expect (nonZero, "enabled analog noise is present at silence", failures);
 }
 
+
+void testFrequencyResponseAndStereoCorrelation (int& failures)
+{
+    constexpr double sr = 48000.0;
+    opto::TubeOutputStage left, right;
+    left.prepare (sr, 77u); right.prepare (sr, 77u);
+    opto::TubeOutputStage::Settings neutral;
+    neutral.drive = 1.0f; neutral.asymmetry = 0.0f;
+    neutral.secondHarmonic = 0.0f; neutral.thirdHarmonic = 0.0f;
+    neutral.noiseEnabled = false;
+    double inputEnergy = 0.0, outputEnergy = 0.0, cross = 0.0;
+    for (int n = 0; n < 48000; ++n)
+    {
+        const auto x = 0.25f * std::sin (static_cast<float> (2.0 * pi * 1000.0 * n / sr));
+        const auto yL = left.process (x, neutral);
+        const auto yR = right.process (x, neutral);
+        inputEnergy += static_cast<double> (x) * x;
+        outputEnergy += static_cast<double> (yL) * yL;
+        cross += static_cast<double> (yL) * yR;
+    }
+    const auto gain = std::sqrt (outputEnergy / std::max (1.0e-20, inputEnergy));
+    const auto correlation = cross / std::max (1.0e-20, outputEnergy);
+    expect (std::isfinite (gain) && gain > 0.7 && gain < 1.1,
+            "neutral output-stage passband gain is bounded", failures);
+    expect (std::abs (correlation - 1.0) < 1.0e-5,
+            "matched stereo channels preserve full correlation", failures);
+}
+
 void testTransientBound (int& failures)
 {
     opto::TubeOutputStage stage;
@@ -97,6 +125,7 @@ int main()
     int failures = 0;
     testThdAndHarmonics (failures);
     testNoiseRepeatability (failures);
+    testFrequencyResponseAndStereoCorrelation (failures);
     testTransientBound (failures);
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
