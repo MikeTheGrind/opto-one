@@ -68,13 +68,22 @@ void OptoOneAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     wetOversampling2x.reset(); dryOversampling2x.reset();
     wetOversampling4x.reset(); dryOversampling4x.reset();
 
+    const auto latency2x = static_cast<int> (std::round (wetOversampling2x.getLatencyInSamples()));
+    const auto latency4x = static_cast<int> (std::round (wetOversampling4x.getLatencyInSamples()));
+    const auto maximumLatency = juce::jmax (latency2x, latency4x);
+    latencyCompensationSamples2x = maximumLatency - latency2x;
+    latencyCompensationSamples4x = maximumLatency - latency4x;
+    latencyCompensationBuffer.setSize (4, juce::jmax (1, maximumLatency + 1), false, true, true);
+    latencyCompensationBuffer.clear();
+    latencyCompensationWriteIndex = 0;
+    setLatencySamples (maximumLatency);
+
     stereoEngine2x.prepare (sampleRate * 2.0);
     stereoEngine4x.prepare (sampleRate * 4.0);
     output2xLeft.prepare (sampleRate * 2.0, 0x13579bdu);
     output2xRight.prepare (sampleRate * 2.0, 0x2468aceu);
     output4xLeft.prepare (sampleRate * 4.0, 0x13579bdu);
     output4xRight.prepare (sampleRate * 4.0, 0x2468aceu);
-    lastReportedLatency = -1;
     smoothedMeterDb = 0.0f;
     gainReductionMeterDb.store (0.0f, std::memory_order_relaxed);
 }
@@ -135,13 +144,6 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     auto& tubeL = use4x ? output4xLeft : output2xLeft;
     auto& tubeR = use4x ? output4xRight : output2xRight;
     const auto factor = use4x ? 4.0 : 2.0;
-    const auto latency = static_cast<int> (std::ceil (wetOversampler.getLatencyInSamples()));
-    if (latency != lastReportedLatency)
-    {
-        setLatencySamples (latency);
-        lastReportedLatency = latency;
-    }
-
     auto inputBlock = juce::dsp::AudioBlock<const float> (inputBuffer).getSubBlock (0, static_cast<size_t> (samples));
     auto dryInputBlock = juce::dsp::AudioBlock<const float> (dryInputBuffer).getSubBlock (0, static_cast<size_t> (samples));
     auto wetUp = wetOversampler.processSamplesUp (inputBlock);
@@ -173,13 +175,41 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     wetOversampler.processSamplesDown (wetOutputBlock);
     dryOversampler.processSamplesDown (dryOutputBlock);
 
-    for (int channel = 0; channel < channels; ++channel)
+    const auto compensationDelay = use4x ? latencyCompensationSamples4x : latencyCompensationSamples2x;
+    const auto compensationSize = latencyCompensationBuffer.getNumSamples();
+    auto* delayedWetL = latencyCompensationBuffer.getWritePointer (0);
+    auto* delayedWetR = latencyCompensationBuffer.getWritePointer (1);
+    auto* delayedDryL = latencyCompensationBuffer.getWritePointer (2);
+    auto* delayedDryR = latencyCompensationBuffer.getWritePointer (3);
+    auto* destinationL = buffer.getWritePointer (0);
+    auto* destinationR = channels > 1 ? buffer.getWritePointer (1) : nullptr;
+    const auto* wetLDown = wetOutputBuffer.getReadPointer (0);
+    const auto* wetRDown = wetOutputBuffer.getReadPointer (1);
+    const auto* dryLDown = dryOutputBuffer.getReadPointer (0);
+    const auto* dryRDown = dryOutputBuffer.getReadPointer (1);
+
+    for (int sample = 0; sample < samples; ++sample)
     {
-        auto* destination = buffer.getWritePointer (channel);
-        const auto* wet = wetOutputBuffer.getReadPointer (channel);
-        const auto* dry = dryOutputBuffer.getReadPointer (channel);
-        for (int sample = 0; sample < samples; ++sample)
-            destination[sample] = dry[sample] * (1.0f - mix) + wet[sample] * mix;
+        const auto write = latencyCompensationWriteIndex;
+        delayedWetL[write] = wetLDown[sample];
+        delayedWetR[write] = wetRDown[sample];
+        delayedDryL[write] = dryLDown[sample];
+        delayedDryR[write] = dryRDown[sample];
+        auto read = write - compensationDelay;
+        while (read < 0)
+            read += compensationSize;
+
+        const auto wetLeft = compensationDelay > 0 ? delayedWetL[read] : wetLDown[sample];
+        const auto dryLeft = compensationDelay > 0 ? delayedDryL[read] : dryLDown[sample];
+        destinationL[sample] = dryLeft * (1.0f - mix) + wetLeft * mix;
+
+        if (destinationR != nullptr)
+        {
+            const auto wetRight = compensationDelay > 0 ? delayedWetR[read] : wetRDown[sample];
+            const auto dryRight = compensationDelay > 0 ? delayedDryR[read] : dryRDown[sample];
+            destinationR[sample] = dryRight * (1.0f - mix) + wetRight * mix;
+        }
+        latencyCompensationWriteIndex = (write + 1) % compensationSize;
     }
 
     gainReductionMeterDb.store (smoothedMeterDb, std::memory_order_relaxed);
