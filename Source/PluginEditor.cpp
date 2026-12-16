@@ -73,7 +73,7 @@ void GainReductionMeter::paint (juce::Graphics& g)
 OptoOneAudioProcessorEditor::OptoOneAudioProcessorEditor (OptoOneAudioProcessor& p)
     : AudioProcessorEditor (&p), processor (p), meter (p)
 {
-    setSize (760, 550);
+    setSize (760, 580);
     setResizable (true, true);
     setResizeLimits (650, 500, 1100, 760);
 
@@ -144,7 +144,7 @@ void OptoOneAudioProcessorEditor::resized()
     meter.setBounds (area.removeFromTop (235));
     area.removeFromTop (14);
 
-    auto controls = area.removeFromTop (190);
+    auto controls = area.removeFromTop (170);
     const auto columnWidth = controls.getWidth() / 5;
     juce::Component* sliders[] { &peakReduction, &gain, &mix, &drive, &stereoLink };
     juce::Component* labels[] { &peakLabel, &gainLabel, &mixLabel, &driveLabel, &linkLabel };
