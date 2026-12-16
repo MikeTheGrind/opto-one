@@ -30,10 +30,10 @@ private:
     OptoOneAudioProcessor& processor;
     GainReductionMeter meter;
     juce::Slider peakReduction, gain, mix, drive, stereoLink;
-    juce::ComboBox mode;
-    juce::Label title, subtitle, peakLabel, gainLabel, mixLabel, driveLabel, linkLabel, modeLabel;
+    juce::ComboBox mode, oversampling;
+    juce::Label title, subtitle, peakLabel, gainLabel, mixLabel, driveLabel, linkLabel, modeLabel, oversamplingLabel;
     std::unique_ptr<SliderAttachment> peakAttachment, gainAttachment, mixAttachment, driveAttachment, linkAttachment;
-    std::unique_ptr<ComboAttachment> modeAttachment;
+    std::unique_ptr<ComboAttachment> modeAttachment, oversamplingAttachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptoOneAudioProcessorEditor)
 };
