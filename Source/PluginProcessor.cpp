@@ -7,6 +7,7 @@ constexpr auto gainId = "gain";
 constexpr auto mixId = "mix";
 constexpr auto driveId = "drive";
 constexpr auto modeId = "mode";
+constexpr auto stereoLinkId = "stereoLink";
 
 float dbToGain (float db) noexcept { return std::pow (10.0f, db / 20.0f); }
 }
@@ -29,6 +30,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout OptoOneAudioProcessor::creat
         "Mix", NormalisableRange<float> (0.0f, 100.0f, 0.01f), 100.0f));
     params.push_back (std::make_unique<AudioParameterFloat> (ParameterID { driveId, 1 },
         "Analog Drive", NormalisableRange<float> (0.0f, 100.0f, 0.01f), 20.0f));
+    params.push_back (std::make_unique<AudioParameterFloat> (ParameterID { stereoLinkId, 1 },
+        "Stereo Link", NormalisableRange<float> (0.0f, 100.0f, 0.01f), 100.0f));
     params.push_back (std::make_unique<AudioParameterChoice> (ParameterID { modeId, 1 },
         "Mode", StringArray { "Compress", "Limit" }, 0));
     return { params.begin(), params.end() };
@@ -36,9 +39,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout OptoOneAudioProcessor::creat
 
 void OptoOneAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    dryBuffer.setSize (getTotalNumOutputChannels(), samplesPerBlock);
-    for (auto& detector : envelope)
-        detector.prepare (sampleRate);
+    dryBuffer.setSize (getTotalNumOutputChannels(), samplesPerBlock, false, false, true);
+    stereoEngine.prepare (sampleRate);
+    gainReductionMeterDb.store (0.0f, std::memory_order_relaxed);
 }
 
 void OptoOneAudioProcessor::releaseResources()
@@ -55,36 +58,55 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     juce::ScopedNoDenormals noDenormals;
     const auto channels = juce::jmin (buffer.getNumChannels(), 2);
     const auto samples = buffer.getNumSamples();
-    if (dryBuffer.getNumChannels() < channels || dryBuffer.getNumSamples() < samples)
+    if (channels == 0 || dryBuffer.getNumChannels() < channels || dryBuffer.getNumSamples() < samples)
+    {
+        gainReductionMeterDb.store (0.0f, std::memory_order_relaxed);
         return;
+    }
 
-    dryBuffer.makeCopyOf (buffer, true);
+    for (int channel = 0; channel < channels; ++channel)
+        dryBuffer.copyFrom (channel, 0, buffer, channel, 0, samples);
+
     const auto peakReduction = parameters.getRawParameterValue (peakReductionId)->load() / 100.0f;
     const auto gainControl = parameters.getRawParameterValue (gainId)->load() / 100.0f;
     const auto mix = parameters.getRawParameterValue (mixId)->load() / 100.0f;
     const auto drive = parameters.getRawParameterValue (driveId)->load() / 100.0f;
-    const auto mode = parameters.getRawParameterValue (modeId)->load();
+    const auto stereoLink = parameters.getRawParameterValue (stereoLinkId)->load() / 100.0f;
+    const auto modeValue = parameters.getRawParameterValue (modeId)->load();
+    const auto compressorMode = modeValue >= 0.5f ? opto::OptoEnvelope::Mode::limit
+                                                   : opto::OptoEnvelope::Mode::compress;
     const auto thresholdDb = -24.0f + peakReduction * 18.0f;
     const auto ratio = 3.0f + peakReduction * 3.0f;
-    const auto makeupDb = (gainControl - 0.5f) * 24.0f;
-    const auto makeup = dbToGain (makeupDb);
+    const auto makeup = dbToGain ((gainControl - 0.5f) * 24.0f);
+    const auto driveAmount = 1.0f + drive * 3.0f;
+    const auto driveNormaliser = std::max (1.0e-6f, std::tanh (driveAmount));
+    float meterDb = 0.0f;
 
-    for (int channel = 0; channel < channels; ++channel)
+    auto* left = buffer.getWritePointer (0);
+    auto* right = channels > 1 ? buffer.getWritePointer (1) : nullptr;
+    const auto* dryLeft = dryBuffer.getReadPointer (0);
+    const auto* dryRight = channels > 1 ? dryBuffer.getReadPointer (1) : nullptr;
+
+    for (int sample = 0; sample < samples; ++sample)
     {
-        auto* wet = buffer.getWritePointer (channel);
-        const auto* dry = dryBuffer.getReadPointer (channel);
-        const auto compressorMode = mode >= 0.5f ? opto::OptoEnvelope::Mode::limit
-                                                 : opto::OptoEnvelope::Mode::compress;
-        for (int sample = 0; sample < samples; ++sample)
+        const auto inputL = left[sample];
+        const auto inputR = right != nullptr ? right[sample] : 0.0f;
+        const auto gr = stereoEngine.process (inputL, inputR, stereoLink, thresholdDb, ratio, 6.0f, compressorMode);
+        meterDb = std::max (meterDb, std::max (gr.leftDb, gr.rightDb));
+
+        auto processedL = inputL * dbToGain (-gr.leftDb) * makeup;
+        processedL = std::tanh (processedL * driveAmount) / driveNormaliser;
+        left[sample] = dryLeft[sample] * (1.0f - mix) + processedL * mix;
+
+        if (right != nullptr)
         {
-            const auto input = wet[sample];
-            const auto reductionDb = envelope[channel].process (std::abs (input), thresholdDb, ratio, 6.0f, compressorMode);
-            auto processed = input * dbToGain (-reductionDb) * makeup;
-            const auto driveAmount = 1.0f + drive * 3.0f;
-            processed = std::tanh (processed * driveAmount) / std::tanh (driveAmount);
-            wet[sample] = dry[sample] * (1.0f - mix) + processed * mix;
+            auto processedR = inputR * dbToGain (-gr.rightDb) * makeup;
+            processedR = std::tanh (processedR * driveAmount) / driveNormaliser;
+            right[sample] = dryRight[sample] * (1.0f - mix) + processedR * mix;
         }
     }
+
+    gainReductionMeterDb.store (meterDb, std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* OptoOneAudioProcessor::createEditor()
