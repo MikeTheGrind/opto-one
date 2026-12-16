@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "DSP/StereoOptoEngine.h"
+#include "DSP/AnalogOutputStage.h"
 
 #include <atomic>
 
@@ -37,6 +38,7 @@ public:
 private:
     juce::AudioBuffer<float> dryBuffer;
     opto::StereoOptoEngine stereoEngine;
+    opto::TubeOutputStage outputStageLeft, outputStageRight;
     std::atomic<float> gainReductionMeterDb { 0.0f };
     float smoothedMeterDb = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptoOneAudioProcessor)
