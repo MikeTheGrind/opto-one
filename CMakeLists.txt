@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 project(OPTO_ONE VERSION 0.1.0 LANGUAGES CXX)
 
+include(CTest)
+
 include(FetchContent)
 FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
@@ -54,3 +56,9 @@ target_link_libraries(OPTO_ONE PRIVATE
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
 )
+
+if(BUILD_TESTING)
+    add_executable(opto_dsp_tests Tests/OptoEnvelopeTests.cpp)
+    target_compile_features(opto_dsp_tests PRIVATE cxx_std_20)
+    add_test(NAME opto_dsp_tests COMMAND opto_dsp_tests)
+endif()
