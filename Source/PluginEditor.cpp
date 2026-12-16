@@ -50,7 +50,7 @@ void GainReductionMeter::paint (juce::Graphics& g)
         const auto ly = centreY + std::sin (angle) * labelRadius - 9.0f;
         g.setFont (11.0f);
         g.drawText (juce::String (static_cast<int> (db)),
-                    juce::Rectangle<float> (lx, ly, 30.0f, 18.0f), juce::Justification::centred);
+                    juce::Rectangle<int> (juce::roundToInt (lx), juce::roundToInt (ly), 30, 18), juce::Justification::centred);
     }
 
     const auto grDb = juce::jlimit (0.0f, 20.0f, processor.getGainReductionMeterDb());
@@ -65,7 +65,7 @@ void GainReductionMeter::paint (juce::Graphics& g)
     g.setColour (primaryText);
     g.setFont (juce::Font (17.0f, juce::Font::bold));
     g.drawText (juce::String (grDb, 1) + " dB",
-                juce::Rectangle<float> (centreX - 55.0f, centreY - 48.0f, 110.0f, 24.0f),
+                juce::Rectangle<int> (juce::roundToInt (centreX - 55.0f), juce::roundToInt (centreY - 48.0f), 110, 24),
                 juce::Justification::centred);
     g.setColour (secondaryText);
     g.setFont (10.0f);
