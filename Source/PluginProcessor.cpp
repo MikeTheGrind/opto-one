@@ -41,6 +41,7 @@ void OptoOneAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
 {
     dryBuffer.setSize (getTotalNumOutputChannels(), samplesPerBlock, false, false, true);
     stereoEngine.prepare (sampleRate);
+    smoothedMeterDb = 0.0f;
     gainReductionMeterDb.store (0.0f, std::memory_order_relaxed);
 }
 
@@ -80,7 +81,9 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const auto makeup = dbToGain ((gainControl - 0.5f) * 24.0f);
     const auto driveAmount = 1.0f + drive * 3.0f;
     const auto driveNormaliser = std::max (1.0e-6f, std::tanh (driveAmount));
-    float meterDb = 0.0f;
+    const auto sampleRate = std::max (1.0, getSampleRate());
+    const auto meterAttack = std::exp (-1.0f / (0.008f * static_cast<float> (sampleRate)));
+    const auto meterRelease = std::exp (-1.0f / (0.280f * static_cast<float> (sampleRate)));
 
     auto* left = buffer.getWritePointer (0);
     auto* right = channels > 1 ? buffer.getWritePointer (1) : nullptr;
@@ -92,7 +95,9 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         const auto inputL = left[sample];
         const auto inputR = right != nullptr ? right[sample] : 0.0f;
         const auto gr = stereoEngine.process (inputL, inputR, stereoLink, thresholdDb, ratio, 6.0f, compressorMode);
-        meterDb = std::max (meterDb, std::max (gr.leftDb, gr.rightDb));
+        const auto targetMeterDb = std::max (gr.leftDb, gr.rightDb);
+        const auto meterCoefficient = targetMeterDb > smoothedMeterDb ? meterAttack : meterRelease;
+        smoothedMeterDb = targetMeterDb + meterCoefficient * (smoothedMeterDb - targetMeterDb);
 
         auto processedL = inputL * dbToGain (-gr.leftDb) * makeup;
         processedL = std::tanh (processedL * driveAmount) / driveNormaliser;
@@ -106,7 +111,7 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         }
     }
 
-    gainReductionMeterDb.store (meterDb, std::memory_order_relaxed);
+    gainReductionMeterDb.store (smoothedMeterDb, std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* OptoOneAudioProcessor::createEditor()
