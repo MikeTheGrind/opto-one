@@ -42,6 +42,7 @@ target_sources(OPTO_ONE PRIVATE
     Source/PluginEditor.h
     Source/DSP/OptoEnvelope.h
     Source/DSP/StereoOptoEngine.h
+    Source/DSP/AnalogOutputStage.h
 )
 
 target_compile_features(OPTO_ONE PRIVATE cxx_std_20)
@@ -64,4 +65,8 @@ if(BUILD_TESTING)
     add_executable(opto_dsp_tests Tests/OptoEnvelopeTests.cpp)
     target_compile_features(opto_dsp_tests PRIVATE cxx_std_20)
     add_test(NAME opto_dsp_tests COMMAND opto_dsp_tests)
+
+    add_executable(opto_audio_quality_tests Tests/AudioQualityTests.cpp)
+    target_compile_features(opto_audio_quality_tests PRIVATE cxx_std_20)
+    add_test(NAME opto_audio_quality_tests COMMAND opto_audio_quality_tests)
 endif()
