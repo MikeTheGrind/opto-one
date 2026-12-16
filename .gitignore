@@ -1,0 +1,13 @@
+build/
+cmake-build-*/
+.vs/
+.vscode/
+*.user
+*.suo
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+.DS_Store
+*.vst3
+*.component
+*.app/
