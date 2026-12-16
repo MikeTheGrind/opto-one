@@ -43,7 +43,10 @@ private:
     juce::dsp::Oversampling<float> dryOversampling4x { 2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
     opto::StereoOptoEngine stereoEngine2x, stereoEngine4x;
     opto::TubeOutputStage output2xLeft, output2xRight, output4xLeft, output4xRight;
-    int lastReportedLatency = -1;
+    juce::AudioBuffer<float> latencyCompensationBuffer;
+    int latencyCompensationWriteIndex = 0;
+    int latencyCompensationSamples2x = 0;
+    int latencyCompensationSamples4x = 0;
     std::atomic<float> gainReductionMeterDb { 0.0f };
     float smoothedMeterDb = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptoOneAudioProcessor)
