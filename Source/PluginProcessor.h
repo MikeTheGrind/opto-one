@@ -1,7 +1,9 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "DSP/OptoEnvelope.h"
+#include "DSP/StereoOptoEngine.h"
+
+#include <atomic>
 
 class OptoOneAudioProcessor final : public juce::AudioProcessor
 {
@@ -30,9 +32,11 @@ public:
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState parameters;
+    float getGainReductionMeterDb() const noexcept { return gainReductionMeterDb.load (std::memory_order_relaxed); }
 
 private:
     juce::AudioBuffer<float> dryBuffer;
-    opto::OptoEnvelope envelope[2];
+    opto::StereoOptoEngine stereoEngine;
+    std::atomic<float> gainReductionMeterDb { 0.0f };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptoOneAudioProcessor)
 };
