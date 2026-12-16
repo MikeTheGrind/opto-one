@@ -142,8 +142,8 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         lastReportedLatency = latency;
     }
 
-    auto inputBlock = juce::dsp::AudioBlock<const float> (inputBuffer);
-    auto dryInputBlock = juce::dsp::AudioBlock<const float> (dryInputBuffer);
+    auto inputBlock = juce::dsp::AudioBlock<const float> (inputBuffer).getSubBlock (0, static_cast<size_t> (samples));
+    auto dryInputBlock = juce::dsp::AudioBlock<const float> (dryInputBuffer).getSubBlock (0, static_cast<size_t> (samples));
     auto wetUp = wetOversampler.processSamplesUp (inputBlock);
     auto dryUp = dryOversampler.processSamplesUp (dryInputBlock);
     auto* wetL = wetUp.getChannelPointer (0);
@@ -168,8 +168,8 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         wetR[sample] = tubeR.process (processedR, outputSettings);
     }
 
-    auto wetOutputBlock = juce::dsp::AudioBlock<float> (wetOutputBuffer);
-    auto dryOutputBlock = juce::dsp::AudioBlock<float> (dryOutputBuffer);
+    auto wetOutputBlock = juce::dsp::AudioBlock<float> (wetOutputBuffer).getSubBlock (0, static_cast<size_t> (samples));
+    auto dryOutputBlock = juce::dsp::AudioBlock<float> (dryOutputBuffer).getSubBlock (0, static_cast<size_t> (samples));
     wetOversampler.processSamplesDown (wetOutputBlock);
     dryOversampler.processSamplesDown (dryOutputBlock);
 
