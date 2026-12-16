@@ -96,6 +96,16 @@ OptoOneAudioProcessorEditor::OptoOneAudioProcessorEditor (OptoOneAudioProcessor&
     configureKnob (drive, driveLabel, "ANALOG DRIVE");
     configureKnob (stereoLink, linkLabel, "STEREO LINK");
 
+    oversampling.addItem ("2x", 1);
+    oversampling.addItem ("4x", 2);
+    oversampling.setColour (juce::ComboBox::backgroundColourId, panel);
+    oversampling.setColour (juce::ComboBox::textColourId, primaryText);
+    addAndMakeVisible (oversampling);
+    oversamplingLabel.setText ("OVERSAMPLING", juce::dontSendNotification);
+    oversamplingLabel.setColour (juce::Label::textColourId, secondaryText);
+    oversamplingLabel.setFont (juce::Font (10.0f, juce::Font::bold));
+    addAndMakeVisible (oversamplingLabel);
+
     mode.addItem ("Compress", 1);
     mode.addItem ("Limit", 2);
     mode.setColour (juce::ComboBox::backgroundColourId, panel);
@@ -112,6 +122,7 @@ OptoOneAudioProcessorEditor::OptoOneAudioProcessorEditor (OptoOneAudioProcessor&
     driveAttachment = std::make_unique<SliderAttachment> (processor.parameters, "drive", drive);
     linkAttachment = std::make_unique<SliderAttachment> (processor.parameters, "stereoLink", stereoLink);
     modeAttachment = std::make_unique<ComboAttachment> (processor.parameters, "mode", mode);
+    oversamplingAttachment = std::make_unique<ComboAttachment> (processor.parameters, "oversampling", oversampling);
 }
 
 void OptoOneAudioProcessorEditor::configureKnob (juce::Slider& slider, juce::Label& label, const juce::String& text)
@@ -157,6 +168,9 @@ void OptoOneAudioProcessorEditor::resized()
         sliders[i]->setBounds (column);
     }
 
-    modeLabel.setBounds (area.removeFromLeft (58).withHeight (28));
-    mode.setBounds (area.removeFromLeft (150).withHeight (30));
+    modeLabel.setBounds (area.removeFromLeft (48).withHeight (28));
+    mode.setBounds (area.removeFromLeft (130).withHeight (30));
+    area.removeFromLeft (16);
+    oversamplingLabel.setBounds (area.removeFromLeft (100).withHeight (28));
+    oversampling.setBounds (area.removeFromLeft (90).withHeight (30));
 }
