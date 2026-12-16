@@ -17,6 +17,7 @@ constexpr auto harmonic3Id = "harmonic3";
 constexpr auto tubeAsymmetryId = "tubeAsymmetry";
 constexpr auto analogNoiseId = "analogNoise";
 constexpr auto noiseLevelId = "noiseLevel";
+constexpr auto oversamplingId = "oversampling";
 
 float dbToGain (float db) noexcept { return std::pow (10.0f, db / 20.0f); }
 }
@@ -46,6 +47,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout OptoOneAudioProcessor::creat
     params.push_back (std::make_unique<AudioParameterFloat> (ParameterID { tubeAsymmetryId, 1 }, "Tube Asymmetry", NormalisableRange<float> (0.0f, 0.5f, 0.001f), 0.12f));
     params.push_back (std::make_unique<AudioParameterBool> (ParameterID { analogNoiseId, 1 }, "Analog Noise", false));
     params.push_back (std::make_unique<AudioParameterFloat> (ParameterID { noiseLevelId, 1 }, "Noise Level", NormalisableRange<float> (-120.0f, -60.0f, 0.1f), -90.0f));
+    params.push_back (std::make_unique<AudioParameterChoice> (ParameterID { oversamplingId, 1 }, "Oversampling", StringArray { "2x", "4x" }, 0));
     params.push_back (std::make_unique<AudioParameterChoice> (ParameterID { modeId, 1 },
         "Mode", StringArray { "Compress", "Limit" }, 0));
     return { params.begin(), params.end() };
@@ -53,10 +55,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout OptoOneAudioProcessor::creat
 
 void OptoOneAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    dryBuffer.setSize (getTotalNumOutputChannels(), samplesPerBlock, false, false, true);
-    stereoEngine.prepare (sampleRate);
-    outputStageLeft.prepare (sampleRate, 0x13579bdu);
-    outputStageRight.prepare (sampleRate, 0x2468aceu);
+    inputBuffer.setSize (2, samplesPerBlock, false, false, true);
+    dryInputBuffer.setSize (2, samplesPerBlock, false, false, true);
+    wetOutputBuffer.setSize (2, samplesPerBlock, false, false, true);
+    dryOutputBuffer.setSize (2, samplesPerBlock, false, false, true);
+
+    const auto maximumBlock = static_cast<size_t> (juce::jmax (1, samplesPerBlock));
+    wetOversampling2x.initProcessing (maximumBlock);
+    dryOversampling2x.initProcessing (maximumBlock);
+    wetOversampling4x.initProcessing (maximumBlock);
+    dryOversampling4x.initProcessing (maximumBlock);
+    wetOversampling2x.reset(); dryOversampling2x.reset();
+    wetOversampling4x.reset(); dryOversampling4x.reset();
+
+    stereoEngine2x.prepare (sampleRate * 2.0);
+    stereoEngine4x.prepare (sampleRate * 4.0);
+    output2xLeft.prepare (sampleRate * 2.0, 0x13579bdu);
+    output2xRight.prepare (sampleRate * 2.0, 0x2468aceu);
+    output4xLeft.prepare (sampleRate * 4.0, 0x13579bdu);
+    output4xRight.prepare (sampleRate * 4.0, 0x2468aceu);
+    lastReportedLatency = -1;
     smoothedMeterDb = 0.0f;
     gainReductionMeterDb.store (0.0f, std::memory_order_relaxed);
 }
@@ -75,14 +93,19 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     juce::ScopedNoDenormals noDenormals;
     const auto channels = juce::jmin (buffer.getNumChannels(), 2);
     const auto samples = buffer.getNumSamples();
-    if (channels == 0 || dryBuffer.getNumChannels() < channels || dryBuffer.getNumSamples() < samples)
+    if (channels == 0 || inputBuffer.getNumSamples() < samples)
     {
         gainReductionMeterDb.store (0.0f, std::memory_order_relaxed);
         return;
     }
 
+    inputBuffer.clear();
+    dryInputBuffer.clear();
     for (int channel = 0; channel < channels; ++channel)
-        dryBuffer.copyFrom (channel, 0, buffer, channel, 0, samples);
+    {
+        inputBuffer.copyFrom (channel, 0, buffer, channel, 0, samples);
+        dryInputBuffer.copyFrom (channel, 0, buffer, channel, 0, samples);
+    }
 
     const auto peakReduction = parameters.getRawParameterValue (peakReductionId)->load() / 100.0f;
     const auto gainControl = parameters.getRawParameterValue (gainId)->load() / 100.0f;
@@ -90,47 +113,73 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const auto drive = parameters.getRawParameterValue (driveId)->load() / 100.0f;
     const auto stereoLink = parameters.getRawParameterValue (stereoLinkId)->load() / 100.0f;
     const auto modeValue = parameters.getRawParameterValue (modeId)->load();
+    const auto oversamplingChoice = parameters.getRawParameterValue (oversamplingId)->load();
+    const auto use4x = oversamplingChoice >= 0.5f;
     const auto compressorMode = modeValue >= 0.5f ? opto::OptoEnvelope::Mode::limit
                                                    : opto::OptoEnvelope::Mode::compress;
     const auto thresholdDb = -24.0f + peakReduction * 18.0f;
     const auto ratio = 3.0f + peakReduction * 3.0f;
     const auto makeup = dbToGain ((gainControl - 0.5f) * 24.0f);
-    const auto driveAmount = 1.0f + drive * 3.0f;
+
     opto::TubeOutputStage::Settings outputSettings;
-    outputSettings.drive = driveAmount;
+    outputSettings.drive = 1.0f + drive * 3.0f;
     outputSettings.asymmetry = parameters.getRawParameterValue (tubeAsymmetryId)->load();
     outputSettings.secondHarmonic = parameters.getRawParameterValue (harmonic2Id)->load();
     outputSettings.thirdHarmonic = parameters.getRawParameterValue (harmonic3Id)->load();
     outputSettings.noiseEnabled = parameters.getRawParameterValue (analogNoiseId)->load() >= 0.5f;
     outputSettings.noiseDb = parameters.getRawParameterValue (noiseLevelId)->load();
-    const auto sampleRate = std::max (1.0, getSampleRate());
-    const auto meterAttack = std::exp (-1.0f / (0.008f * static_cast<float> (sampleRate)));
-    const auto meterRelease = std::exp (-1.0f / (0.280f * static_cast<float> (sampleRate)));
 
-    auto* left = buffer.getWritePointer (0);
-    auto* right = channels > 1 ? buffer.getWritePointer (1) : nullptr;
-    const auto* dryLeft = dryBuffer.getReadPointer (0);
-    const auto* dryRight = channels > 1 ? dryBuffer.getReadPointer (1) : nullptr;
-
-    for (int sample = 0; sample < samples; ++sample)
+    auto& wetOversampler = use4x ? wetOversampling4x : wetOversampling2x;
+    auto& dryOversampler = use4x ? dryOversampling4x : dryOversampling2x;
+    auto& detector = use4x ? stereoEngine4x : stereoEngine2x;
+    auto& tubeL = use4x ? output4xLeft : output2xLeft;
+    auto& tubeR = use4x ? output4xRight : output2xRight;
+    const auto factor = use4x ? 4.0 : 2.0;
+    const auto latency = static_cast<int> (std::ceil (wetOversampler.getLatencyInSamples()));
+    if (latency != lastReportedLatency)
     {
-        const auto inputL = left[sample];
-        const auto inputR = right != nullptr ? right[sample] : 0.0f;
-        const auto gr = stereoEngine.process (inputL, inputR, stereoLink, thresholdDb, ratio, 6.0f, compressorMode);
+        setLatencySamples (latency);
+        lastReportedLatency = latency;
+    }
+
+    auto inputBlock = juce::dsp::AudioBlock<const float> (inputBuffer);
+    auto dryInputBlock = juce::dsp::AudioBlock<const float> (dryInputBuffer);
+    auto wetUp = wetOversampler.processSamplesUp (inputBlock);
+    auto dryUp = dryOversampler.processSamplesUp (dryInputBlock);
+    auto* wetL = wetUp.getChannelPointer (0);
+    auto* wetR = wetUp.getChannelPointer (1);
+    const auto upsampledSamples = static_cast<int> (wetUp.getNumSamples());
+    const auto internalRate = getSampleRate() * factor;
+    const auto meterAttack = std::exp (-1.0f / (0.008f * static_cast<float> (internalRate)));
+    const auto meterRelease = std::exp (-1.0f / (0.280f * static_cast<float> (internalRate)));
+
+    for (int sample = 0; sample < upsampledSamples; ++sample)
+    {
+        const auto inputL = wetL[sample];
+        const auto inputR = wetR[sample];
+        const auto gr = detector.process (inputL, inputR, stereoLink, thresholdDb, ratio, 6.0f, compressorMode);
         const auto targetMeterDb = std::max (gr.leftDb, gr.rightDb);
         const auto meterCoefficient = targetMeterDb > smoothedMeterDb ? meterAttack : meterRelease;
         smoothedMeterDb = targetMeterDb + meterCoefficient * (smoothedMeterDb - targetMeterDb);
 
         auto processedL = inputL * dbToGain (-gr.leftDb) * makeup;
-        processedL = outputStageLeft.process (processedL, outputSettings);
-        left[sample] = dryLeft[sample] * (1.0f - mix) + processedL * mix;
+        auto processedR = inputR * dbToGain (-gr.rightDb) * makeup;
+        wetL[sample] = tubeL.process (processedL, outputSettings);
+        wetR[sample] = tubeR.process (processedR, outputSettings);
+    }
 
-        if (right != nullptr)
-        {
-            auto processedR = inputR * dbToGain (-gr.rightDb) * makeup;
-            processedR = outputStageRight.process (processedR, outputSettings);
-            right[sample] = dryRight[sample] * (1.0f - mix) + processedR * mix;
-        }
+    auto wetOutputBlock = juce::dsp::AudioBlock<float> (wetOutputBuffer);
+    auto dryOutputBlock = juce::dsp::AudioBlock<float> (dryOutputBuffer);
+    wetOversampler.processSamplesDown (wetOutputBlock);
+    dryOversampler.processSamplesDown (dryOutputBlock);
+
+    for (int channel = 0; channel < channels; ++channel)
+    {
+        auto* destination = buffer.getWritePointer (channel);
+        const auto* wet = wetOutputBuffer.getReadPointer (channel);
+        const auto* dry = dryOutputBuffer.getReadPointer (channel);
+        for (int sample = 0; sample < samples; ++sample)
+            destination[sample] = dry[sample] * (1.0f - mix) + wet[sample] * mix;
     }
 
     gainReductionMeterDb.store (smoothedMeterDb, std::memory_order_relaxed);
