@@ -76,6 +76,10 @@ void OptoOneAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     latencyCompensationBuffer.setSize (4, juce::jmax (1, maximumLatency + 1), false, true, true);
     latencyCompensationBuffer.clear();
     latencyCompensationWriteIndex = 0;
+    modeTransitionFadeLength = juce::jmax (1, static_cast<int> (std::round (sampleRate * 0.010)));
+    modeTransitionFadeRemaining = 0;
+    lastOutputLeft = lastOutputRight = 0.0f;
+    previousOversamplingMode4x = parameters.getRawParameterValue (oversamplingId)->load() >= 0.5f;
     setLatencySamples (maximumLatency);
 
     stereoEngine2x.prepare (sampleRate * 2.0);
@@ -124,6 +128,21 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const auto modeValue = parameters.getRawParameterValue (modeId)->load();
     const auto oversamplingChoice = parameters.getRawParameterValue (oversamplingId)->load();
     const auto use4x = oversamplingChoice >= 0.5f;
+    if (use4x != previousOversamplingMode4x)
+    {
+        if (use4x)
+        {
+            wetOversampling4x.reset(); dryOversampling4x.reset();
+            stereoEngine4x.reset(); output4xLeft.reset(); output4xRight.reset();
+        }
+        else
+        {
+            wetOversampling2x.reset(); dryOversampling2x.reset();
+            stereoEngine2x.reset(); output2xLeft.reset(); output2xRight.reset();
+        }
+        previousOversamplingMode4x = use4x;
+        modeTransitionFadeRemaining = modeTransitionFadeLength;
+    }
     const auto compressorMode = modeValue >= 0.5f ? opto::OptoEnvelope::Mode::limit
                                                    : opto::OptoEnvelope::Mode::compress;
     const auto thresholdDb = -24.0f + peakReduction * 18.0f;
@@ -201,14 +220,28 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
         const auto wetLeft = compensationDelay > 0 ? delayedWetL[read] : wetLDown[sample];
         const auto dryLeft = compensationDelay > 0 ? delayedDryL[read] : dryLDown[sample];
-        destinationL[sample] = dryLeft * (1.0f - mix) + wetLeft * mix;
-
+        auto outputLeft = dryLeft * (1.0f - mix) + wetLeft * mix;
+        auto outputRight = 0.0f;
         if (destinationR != nullptr)
         {
             const auto wetRight = compensationDelay > 0 ? delayedWetR[read] : wetRDown[sample];
             const auto dryRight = compensationDelay > 0 ? delayedDryR[read] : dryRDown[sample];
-            destinationR[sample] = dryRight * (1.0f - mix) + wetRight * mix;
+            outputRight = dryRight * (1.0f - mix) + wetRight * mix;
         }
+
+        if (modeTransitionFadeRemaining > 0)
+        {
+            const auto fade = 1.0f - static_cast<float> (modeTransitionFadeRemaining)
+                                      / static_cast<float> (modeTransitionFadeLength);
+            outputLeft = lastOutputLeft + fade * (outputLeft - lastOutputLeft);
+            outputRight = lastOutputRight + fade * (outputRight - lastOutputRight);
+            --modeTransitionFadeRemaining;
+        }
+        destinationL[sample] = outputLeft;
+        if (destinationR != nullptr)
+            destinationR[sample] = outputRight;
+        lastOutputLeft = outputLeft;
+        lastOutputRight = outputRight;
         latencyCompensationWriteIndex = (write + 1) % compensationSize;
     }
 
