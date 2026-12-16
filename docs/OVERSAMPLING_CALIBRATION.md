@@ -13,7 +13,7 @@ The optical detector and nonlinear tube output stage run at the selected interna
 
 The dry path is passed through a matching oversampler (without nonlinear processing), so dry and wet signals share the same reconstruction/filter response. The plugin reports a fixed latency equal to the larger of the measured 2x and 4x filter latencies. A preallocated ring buffer adds the difference to whichever mode has the shorter latency. No memory allocation occurs in the audio callback.
 
-The fixed reported latency avoids changing plug-in delay compensation when switching modes. Both modes are aligned to the same host-visible latency.
+The fixed reported latency avoids changing plug-in delay compensation when switching modes. Both modes are aligned to the same host-visible latency. On a mode change, the newly selected DSP path is reset and faded in over 10 ms to avoid a hard discontinuity from stale filter or optical-cell state.
 
 ## Regression tests
 
