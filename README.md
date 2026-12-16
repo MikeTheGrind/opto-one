@@ -17,6 +17,9 @@ A modern optical leveling-amplifier audio plugin inspired by classic opto compre
 - Stereo detector with independent, linked, and continuously blendable behavior.
 - 100% Stereo Link applies identical gain reduction to left and right, preserving the stereo image.
 - Smoothed gain-reduction telemetry in dB, displayed by the custom analog-style VU meter.
+- Calibratable tube-inspired output stage with asymmetry and independent second/third harmonic controls.
+- Optional deterministic, bandwidth-limited analog-noise generator.
+- Standalone audio-quality tests for THD/harmonics, noise repeatability, passband gain, stereo correlation, and transient bounds.
 
 ## Controls
 
@@ -27,6 +30,11 @@ A modern optical leveling-amplifier audio plugin inspired by classic opto compre
 | Mode | Compress / Limit behavior |
 | Mix | Dry/wet blend |
 | Analog Drive | Output-stage coloration amount |
+| Tube Asymmetry | Even-order curvature / second-harmonic character |
+| Second Harmonic | Additional H2 content |
+| Third Harmonic | Additional H3 content |
+| Analog Noise | Enables the low-level noise floor |
+| Noise Level | Noise amplitude in dBFS |
 | Stereo Link | Blends independent and common stereo detector behavior |
 
 ## Build
@@ -45,9 +53,11 @@ On macOS, the project builds VST3 and AU. On Windows, it builds VST3 and Standal
 
 - `Source/DSP/OptoEnvelope.h` — optical cell and memory model.
 - `Source/DSP/StereoOptoEngine.h` — linked and independent stereo detector paths.
+- `Source/DSP/AnalogOutputStage.h` — nonlinear tube-inspired stage, harmonic shaping, and optional analog noise.
 - `Source/PluginProcessor.*` — audio processing, parameter state, and meter telemetry.
 - `Source/PluginEditor.*` — modern editor and live gain-reduction meter.
-- `Tests/OptoEnvelopeTests.cpp` — standalone DSP behavior tests.
+- `Tests/OptoEnvelopeTests.cpp` — standalone compressor and stereo behavior tests.
+- `Tests/AudioQualityTests.cpp` — offline audio-quality measurements and regression tests.
 
 All audio processing must remain real-time safe: do not allocate memory, perform file/network I/O, or take blocking locks in the audio callback.
 
