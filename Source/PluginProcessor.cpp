@@ -1,6 +1,9 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace
 {
 constexpr auto peakReductionId = "peakReduction";
