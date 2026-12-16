@@ -7,29 +7,27 @@ A modern optical leveling-amplifier audio plugin inspired by classic opto compre
 **Framework:** JUCE  
 **Build system:** CMake
 
-> OPTO ONE is an original product. It is inspired by the broad behavior of classic optical compressors; it does not use proprietary schematics, branding, artwork, or copied circuit models.
+> OPTO ONE is an original product. Its T4-inspired optical response is a DSP approximation, not a component-level or circuit-accurate hardware emulation. No proprietary schematics, branding, or artwork are used.
 
-## Project goals
+## Current DSP
 
-- Smooth, program-dependent optical gain reduction.
-- Stable mono and stereo operation.
-- Musical output-stage coloration, controllable by the user.
-- Low-latency, real-time-safe audio processing.
-- Host automation and reliable parameter/state recall.
-- Clean, modern studio-oriented interface.
+- Fast and slow photo-response branches with illumination memory.
+- Program-dependent release and nonlinear optical-cell resistance mapping.
+- Soft-knee Compress and firmer Limit transfer curves.
+- Stereo detector with independent, linked, and continuously blendable behavior.
+- 100% Stereo Link applies identical gain reduction to left and right, preserving the stereo image.
+- Smoothed gain-reduction telemetry in dB, displayed by the custom analog-style VU meter.
 
-## Initial controls
+## Controls
 
 | Control | Purpose |
 | --- | --- |
-| Peak Reduction | Sets the optical detector drive / compression amount |
+| Peak Reduction | Sets detector threshold and compression intensity |
 | Gain | Output makeup gain |
 | Mode | Compress / Limit behavior |
 | Mix | Dry/wet blend |
 | Analog Drive | Output-stage coloration amount |
-| Stereo Link | Links detector behavior across stereo channels |
-
-The initial implementation is a development scaffold. The optical model and analog coloration will be calibrated and tested before being described as a faithful hardware emulation.
+| Stereo Link | Blends independent and common stereo detector behavior |
 
 ## Build
 
@@ -38,15 +36,18 @@ Requirements: CMake 3.22+, a C++20 compiler, Git, and JUCE (fetched automaticall
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
 ```
 
-On macOS, the project builds VST3 and AU. On Windows and Linux, it builds VST3 and Standalone.
+On macOS, the project builds VST3 and AU. On Windows, it builds VST3 and Standalone.
 
-## Development
+## Source layout
 
-- DSP code lives in `Source/DSP`.
-- Plugin integration lives in `Source/PluginProcessor.*`.
-- UI components live in `Source/UI`.
+- `Source/DSP/OptoEnvelope.h` — optical cell and memory model.
+- `Source/DSP/StereoOptoEngine.h` — linked and independent stereo detector paths.
+- `Source/PluginProcessor.*` — audio processing, parameter state, and meter telemetry.
+- `Source/PluginEditor.*` — modern editor and live gain-reduction meter.
+- `Tests/OptoEnvelopeTests.cpp` — standalone DSP behavior tests.
 
 All audio processing must remain real-time safe: do not allocate memory, perform file/network I/O, or take blocking locks in the audio callback.
 
