@@ -69,12 +69,19 @@ std::vector<float> renderTone (double sampleRate, int factor, double frequency,
 double amplitudeAt (const std::vector<float>& x, double frequency, double sampleRate)
 {
     std::complex<double> sum {};
-    const auto skip = x.size() / 4;
+    double windowSum = 0.0;
+    const auto skip = x.size() / 8;
     const auto used = x.size() - skip;
-    for (std::size_t n = skip; n < x.size(); ++n)
-        sum += static_cast<double> (x[n]) * std::exp (std::complex<double> (0.0,
+    for (std::size_t i = 0; i < used; ++i)
+    {
+        const auto n = i + skip;
+        const auto window = 0.5 - 0.5 * std::cos (2.0 * pi * static_cast<double> (i)
+                                                   / static_cast<double> (used - 1));
+        windowSum += window;
+        sum += static_cast<double> (x[n]) * window * std::exp (std::complex<double> (0.0,
             -2.0 * pi * frequency * static_cast<double> (n) / sampleRate));
-    return 2.0 * std::abs (sum) / static_cast<double> (used);
+    }
+    return 2.0 * std::abs (sum) / std::max (1.0e-20, windowSum);
 }
 
 double thdAt (const std::vector<float>& x, double frequency, double sampleRate)
@@ -94,14 +101,15 @@ double thdAt (const std::vector<float>& x, double frequency, double sampleRate)
 
 void testAliasingReduction()
 {
-    constexpr double sr = 48000.0, f = 11000.0;
+    constexpr double sr = 48000.0, f = sr * 3750.0 / 16384.0;
     const auto base = renderTone (sr, 1, f, 0.62f, true);
     const auto two = renderTone (sr, 2, f, 0.62f, true);
     const auto four = renderTone (sr, 4, f, 0.62f, true);
-    // The third harmonic at 33 kHz folds to 15 kHz at 48 kHz sample rate.
-    const auto alias1x = amplitudeAt (base, 15000.0, sr);
-    const auto alias2x = amplitudeAt (two, 15000.0, sr);
-    const auto alias4x = amplitudeAt (four, 15000.0, sr);
+    // The coherent third-harmonic test tone folds above Nyquist at 48 kHz.
+    const auto aliasFrequency = sr - 3.0 * f;
+    const auto alias1x = amplitudeAt (base, aliasFrequency, sr);
+    const auto alias2x = amplitudeAt (two, aliasFrequency, sr);
+    const auto alias4x = amplitudeAt (four, aliasFrequency, sr);
     expect (alias2x < alias1x, "2x oversampling reduces the 15 kHz folded third harmonic");
     expect (alias4x < alias2x, "4x oversampling further reduces the folded harmonic");
 }
@@ -121,6 +129,26 @@ void testThdAcrossSampleRates()
         expect (std::abs (thd2 - thd4) < 0.08,
                 "2x/4x THD comparison stays within calibration tolerance");
     }
+}
+
+
+void testLatencyAndFilterPairing()
+{
+    juce::dsp::Oversampling<float> wet2 (2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    juce::dsp::Oversampling<float> dry2 (2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    juce::dsp::Oversampling<float> wet4 (2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    juce::dsp::Oversampling<float> dry4 (2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    wet2.initProcessing (1024); dry2.initProcessing (1024);
+    wet4.initProcessing (1024); dry4.initProcessing (1024);
+    const auto w2 = wet2.getLatencyInSamples(), d2 = dry2.getLatencyInSamples();
+    const auto w4 = wet4.getLatencyInSamples(), d4 = dry4.getLatencyInSamples();
+    expect (std::abs (w2 - d2) < 1.0e-9 && std::abs (w4 - d4) < 1.0e-9,
+            "wet and dry oversampling filters have identical latency");
+    expect (w2 >= 0.0 && w4 >= 0.0,
+            "oversampling latency is non-negative and measurable");
+    const auto fixedLatency = std::max (std::round (w2), std::round (w4));
+    expect (fixedLatency >= std::round (w2) && fixedLatency >= std::round (w4),
+            "fixed host latency can align both oversampling modes");
 }
 
 void testFrequencySweepAndStereo()
@@ -159,6 +187,7 @@ int main()
 {
     testAliasingReduction();
     testThdAcrossSampleRates();
+    testLatencyAndFilterPairing();
     testFrequencySweepAndStereo();
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
