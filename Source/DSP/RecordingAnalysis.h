@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cmath>
 #include <algorithm>
+#include <cstdint>
 
 namespace opto
 {
