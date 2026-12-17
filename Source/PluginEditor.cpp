@@ -254,33 +254,42 @@ void OptoOneAudioProcessorEditor::paint (juce::Graphics& g)
 
 void OptoOneAudioProcessorEditor::resized()
 {
-    auto area = getLocalBounds().reduced (20);
-    title.setBounds (area.removeFromTop (34));
+    auto area = getLocalBounds().reduced (18);
+    auto header = area.removeFromTop (36);
+    title.setBounds (header.removeFromLeft (210));
+    presetBox.setBounds (header.removeFromRight (270).reduced (0, 2));
     subtitle.setBounds (area.removeFromTop (20));
-    area.removeFromTop (8);
-    meter.setBounds (area.removeFromTop (190));
-    area.removeFromTop (10);
-    smartAssist.setBounds (area.removeFromTop (76));
+    area.removeFromTop (6);
+
+    meter.setBounds (area.removeFromTop (155));
     area.removeFromTop (8);
 
-    auto controls = area.removeFromTop (170);
+    auto controls = area.removeFromTop (145);
     const auto columnWidth = controls.getWidth() / 5;
     juce::Component* sliders[] { &peakReduction, &gain, &mix, &drive, &stereoLink };
     juce::Component* labels[] { &peakLabel, &gainLabel, &mixLabel, &driveLabel, &linkLabel };
     for (int i = 0; i < 5; ++i)
     {
         auto column = controls.removeFromLeft (i == 4 ? controls.getWidth() : columnWidth).reduced (5, 0);
-        labels[i]->setBounds (column.removeFromTop (22));
+        labels[i]->setBounds (column.removeFromTop (20));
         sliders[i]->setBounds (column);
     }
+    area.removeFromTop (6);
 
-    smartAssist.setBounds (area.removeFromTop (65));\n    area.removeFromTop (8);\n    analysisPanel.setBounds (area.removeFromTop (juce::jmax (160, area.getHeight())));\n\n    modeLabel.setBounds (area.removeFromLeft (48).withHeight (28));
-    mode.setBounds (area.removeFromLeft (130).withHeight (30));
-    area.removeFromLeft (16);
-    oversamplingLabel.setBounds (area.removeFromLeft (100).withHeight (28));
-    oversampling.setBounds (area.removeFromLeft (90).withHeight (30));
+    auto utility = area.removeFromTop (30);
+    modeLabel.setBounds (utility.removeFromLeft (48));
+    mode.setBounds (utility.removeFromLeft (125));
+    utility.removeFromLeft (16);
+    oversamplingLabel.setBounds (utility.removeFromLeft (100));
+    oversampling.setBounds (utility.removeFromLeft (90));
+    area.removeFromTop (7);
+
+    const auto assistHeight = 62;
+    const auto analysisHeight = juce::jmax (175, area.getHeight() - assistHeight - 7);
+    analysisPanel.setBounds (area.removeFromTop (analysisHeight));
+    area.removeFromTop (7);
+    smartAssist.setBounds (area.removeFromTop (assistHeight));
 }
-
 
 void OptoOneAudioProcessorEditor::applyPreset (int presetId)
 {
