@@ -34,6 +34,10 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState parameters;
     float getGainReductionMeterDb() const noexcept { return gainReductionMeterDb.load (std::memory_order_relaxed); }
+    float getInputPeakDb() const noexcept { return inputPeakDb.load (std::memory_order_relaxed); }
+    float getOutputPeakDb() const noexcept { return outputPeakDb.load (std::memory_order_relaxed); }
+    float getInputRmsDb() const noexcept { return inputRmsDb.load (std::memory_order_relaxed); }
+    float getOutputRmsDb() const noexcept { return outputRmsDb.load (std::memory_order_relaxed); }
 
 private:
     juce::AudioBuffer<float> inputBuffer, dryInputBuffer, wetOutputBuffer, dryOutputBuffer;
@@ -52,6 +56,8 @@ private:
     int modeTransitionFadeLength = 441;
     float lastOutputLeft = 0.0f, lastOutputRight = 0.0f;
     std::atomic<float> gainReductionMeterDb { 0.0f };
+    std::atomic<float> inputPeakDb { -100.0f }, outputPeakDb { -100.0f };
+    std::atomic<float> inputRmsDb { -100.0f }, outputRmsDb { -100.0f };
     float smoothedMeterDb = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptoOneAudioProcessor)
 };
