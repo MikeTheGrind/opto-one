@@ -40,14 +40,19 @@ public:
 private:
     void timerCallback() override;
     void applyRecommendations();
+    void togglePreview();
+    void setParameters (float peak, float gain, float drive, float link);
     OptoOneAudioProcessor& processor;
     juce::TextButton analyseButton { "Rozpocznij analizę" };
     juce::TextButton applyButton { "Zastosuj propozycje" };
+    juce::TextButton previewButton { "Podgląd A/B" };
     juce::Label titleLabel, metricsLabel, recommendationLabel, hintLabel;
     juce::String recommendationText { "Odtwórz nagranie i rozpocznij analizę, aby otrzymać propozycje." };
     juce::String metricsText { "Brak zebranych danych" };
     float suggestedPeak = 35.0f, suggestedGain = 50.0f, suggestedDrive = 20.0f, suggestedLink = 100.0f;
     bool recommendationsReady = false;
+    bool previewing = false;
+    float savedPeak = 35.0f, savedGain = 50.0f, savedDrive = 20.0f, savedLink = 100.0f;
 };
 
 class OptoOneAudioProcessorEditor final : public juce::AudioProcessorEditor
