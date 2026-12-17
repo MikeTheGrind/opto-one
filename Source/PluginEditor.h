@@ -30,6 +30,26 @@ private:
     int stableTicks = 0;
 };
 
+class RecordingAnalysisPanel final : public juce::Component, private juce::Timer
+{
+public:
+    explicit RecordingAnalysisPanel (OptoOneAudioProcessor&);
+    void resized() override;
+    void paint (juce::Graphics&) override;
+
+private:
+    void timerCallback() override;
+    void applyRecommendations();
+    OptoOneAudioProcessor& processor;
+    juce::TextButton analyseButton { "Rozpocznij analizę" };
+    juce::TextButton applyButton { "Zastosuj propozycje" };
+    juce::Label titleLabel, metricsLabel, recommendationLabel, hintLabel;
+    juce::String recommendationText { "Odtwórz nagranie i rozpocznij analizę, aby otrzymać propozycje." };
+    juce::String metricsText { "Brak zebranych danych" };
+    float suggestedPeak = 35.0f, suggestedGain = 50.0f, suggestedDrive = 20.0f, suggestedLink = 100.0f;
+    bool recommendationsReady = false;
+};
+
 class OptoOneAudioProcessorEditor final : public juce::AudioProcessorEditor
 {
 public:
@@ -45,7 +65,7 @@ private:
 
     OptoOneAudioProcessor& processor;
     GainReductionMeter meter;
-    SmartAssistPanel smartAssist;
+    SmartAssistPanel smartAssist;\n    RecordingAnalysisPanel analysisPanel;\n    juce::ComboBox presetBox;\n    juce::TextButton savePresetButton { "Zapisz preset" };\n    void applyPreset (int presetId);
     juce::Slider peakReduction, gain, mix, drive, stereoLink;
     juce::ComboBox mode, oversampling;
     juce::Label title, subtitle, peakLabel, gainLabel, mixLabel, driveLabel, linkLabel, modeLabel, oversamplingLabel;
