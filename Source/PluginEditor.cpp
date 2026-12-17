@@ -192,7 +192,18 @@ OptoOneAudioProcessorEditor::OptoOneAudioProcessorEditor (OptoOneAudioProcessor&
     subtitle.setColour (juce::Label::textColourId, secondaryText);
     addAndMakeVisible (subtitle);
     addAndMakeVisible (meter);
-    addAndMakeVisible (smartAssist);\n    addAndMakeVisible (analysisPanel);\n\n    presetBox.addItem ("Własne ustawienia", 1);\n    presetBox.addItem ("Wokal – naturalny", 2);\n    presetBox.addItem ("Bas – stabilny", 3);\n    presetBox.addItem ("Mix Bus – klej", 4);\n    presetBox.setSelectedId (1, juce::dontSendNotification);\n    presetBox.setColour (juce::ComboBox::backgroundColourId, panel);\n    presetBox.setColour (juce::ComboBox::textColourId, primaryText);\n    presetBox.onChange = [this] { applyPreset (presetBox.getSelectedId()); };\n    addAndMakeVisible (presetBox);
+    addAndMakeVisible (smartAssist);
+    addAndMakeVisible (analysisPanel);
+
+    presetBox.addItem ("Własne ustawienia", 1);
+    presetBox.addItem ("Wokal – naturalny", 2);
+    presetBox.addItem ("Bas – stabilny", 3);
+    presetBox.addItem ("Mix Bus – klej", 4);
+    presetBox.setSelectedId (1, juce::dontSendNotification);
+    presetBox.setColour (juce::ComboBox::backgroundColourId, panel);
+    presetBox.setColour (juce::ComboBox::textColourId, primaryText);
+    presetBox.onChange = [this] { applyPreset (presetBox.getSelectedId()); };
+    addAndMakeVisible (presetBox);
 
     configureKnob (peakReduction, peakLabel, "PEAK REDUCTION");
     configureKnob (gain, gainLabel, "GAIN");
