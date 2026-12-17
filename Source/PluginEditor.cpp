@@ -6,7 +6,7 @@ namespace
 {
 const auto background = juce::Colour::fromRGB (22, 25, 30);
 const auto panel = juce::Colour::fromRGB (31, 35, 42);
-const auto accent = juce::Colour::fromRGB (105, 190, 166);
+const auto accent = juce::Colour::fromRGB (235, 153, 55);
 const auto primaryText = juce::Colour::fromRGB (235, 239, 242);
 const auto secondaryText = juce::Colour::fromRGB (145, 155, 164);
 }
@@ -31,50 +31,50 @@ void SmartAssistPanel::timerCallback()
     const auto stereoLink = processor.parameters.getRawParameterValue ("stereoLink")->load();
 
     int rule = 0;
-    juce::String nextHeadline = "Balanced starting point";
-    juce::String nextDetail = "No obvious level issue. Adjust by ear and in context of the mix.";
+    juce::String nextHeadline = "Ustawienie wyważone";
+    juce::String nextDetail = "Nie wykryto oczywistego problemu z poziomem. Oceniaj ustawienia w kontekście całego miksu.";
     auto nextColour = juce::Colour::fromRGB (105, 190, 166);
 
     if (inputPeak < -55.0f)
     {
-        rule = 1; nextHeadline = "Signal is very quiet";
-        nextDetail = "Input peak is " + juce::String (inputPeak, 1) + " dBFS. Check gain staging before adding heavy compression.";
+        rule = 1; nextHeadline = "Sygnał wejściowy jest bardzo cichy";
+        nextDetail = "Szczyt wejściowy: " + juce::String (inputPeak, 1) + " dBFS. Sprawdź poziom wejściowy przed mocniejszą kompresją.";
         nextColour = juce::Colour::fromRGB (224, 180, 95);
     }
     else if (outputPeak > -0.3f)
     {
-        rule = 2; nextHeadline = "Output is near digital full scale";
-        nextDetail = "Output peaks at " + juce::String (outputPeak, 1) + " dBFS. Try lowering Gain by 2–4 points and re-check the loudest section.";
+        rule = 2; nextHeadline = "Wyjście zbliża się do pełnej skali";
+        nextDetail = "Szczyt wyjściowy: " + juce::String (outputPeak, 1) + " dBFS. Zmniejsz Gain o 2–4 punkty i sprawdź najgłośniejszy fragment.";
         nextColour = juce::Colour::fromRGB (226, 120, 105);
     }
     else if (gr > 9.0f)
     {
-        rule = 3; nextHeadline = "Heavy gain reduction";
-        nextDetail = "About " + juce::String (gr, 1) + " dB of reduction. If this is not intentional, ease Peak Reduction by 5–10 points.";
+        rule = 3; nextHeadline = "Duża redukcja wzmocnienia";
+        nextDetail = "Redukcja wynosi około " + juce::String (gr, 1) + " dB. Jeśli nie jest zamierzona, zmniejsz Peak Reduction o 5–10 punktów.";
         nextColour = juce::Colour::fromRGB (224, 180, 95);
     }
     else if (gr < 0.4f && peakReduction > 55.0f && inputPeak > -35.0f)
     {
-        rule = 4; nextHeadline = "Compression is barely engaging";
-        nextDetail = "Peak Reduction is high but gain reduction is low. Check the source dynamics or try a little more input level.";
+        rule = 4; nextHeadline = "Kompresor działa bardzo delikatnie";
+        nextDetail = "Peak Reduction jest wysoko, ale redukcja pozostaje mała. Sprawdź dynamikę źródła i poziom wejściowy.";
         nextColour = juce::Colour::fromRGB (224, 180, 95);
     }
     else if (drive > 75.0f && gr > 5.0f && mix > 60.0f)
     {
-        rule = 5; nextHeadline = "Strong combined processing";
-        nextDetail = "High Drive plus substantial compression can sound dense. Try Drive around " + juce::String (juce::jmax (0.0f, drive - 8.0f), 0) + " if you want more transient clarity.";
+        rule = 5; nextHeadline = "Mocne połączenie kompresji i nasycenia";
+        nextDetail = "Duży Drive i mocna kompresja mogą zagęścić brzmienie. Spróbuj Drive około " + juce::String (juce::jmax (0.0f, drive - 8.0f), 0) + ", aby zachować transjenty.";
         nextColour = juce::Colour::fromRGB (224, 180, 95);
     }
     else if (gain > 70.0f && outputRms > inputRms + 6.0f)
     {
-        rule = 6; nextHeadline = "Make-up gain is lifting the average level";
-        nextDetail = "Output RMS is " + juce::String (outputRms - inputRms, 1) + " dB above input. Level-match when judging tone and punch.";
+        rule = 6; nextHeadline = "Gain podnosi średni poziom sygnału";
+        nextDetail = "RMS wyjścia jest wyższy o " + juce::String (outputRms - inputRms, 1) + " dB. Wyrównaj głośność podczas porównywania brzmienia.";
         nextColour = juce::Colour::fromRGB (105, 160, 205);
     }
     else if (stereoLink < 35.0f)
     {
-        rule = 7; nextHeadline = "Low stereo linking";
-        nextDetail = "Independent channel action can move the stereo image on uneven material. Raise Stereo Link if stability matters.";
+        rule = 7; nextHeadline = "Niskie powiązanie kanałów stereo";
+        nextDetail = "Niezależna praca kanałów może przesuwać obraz stereo. Zwiększ Stereo Link, jeśli zależy Ci na stabilności.";
         nextColour = juce::Colour::fromRGB (105, 160, 205);
     }
 
@@ -105,7 +105,7 @@ void SmartAssistPanel::paint (juce::Graphics& g)
     g.fillRoundedRectangle (8.0f, 10.0f, 3.0f, juce::jmax (1.0f, bounds.getHeight() - 20.0f), 1.5f);
     g.setColour (juce::Colour::fromRGB (145, 155, 164));
     g.setFont (juce::Font (9.0f, juce::Font::bold));
-    g.drawText ("SMART MIX ASSIST", 20, 8, getWidth() - 32, 14, juce::Justification::left);
+    g.drawText ("PODPOWIEDZI OPTO ONE", 20, 8, getWidth() - 32, 14, juce::Justification::left);
     g.setColour (juce::Colour::fromRGB (235, 239, 242));
     g.setFont (juce::Font (13.0f, juce::Font::bold));
     g.drawText (headline, 20, 25, getWidth() - 32, 20, juce::Justification::left, true);
@@ -172,15 +172,15 @@ void GainReductionMeter::paint (juce::Graphics& g)
                 juce::Justification::centred);
     g.setColour (secondaryText);
     g.setFont (10.0f);
-    g.drawText ("GAIN REDUCTION", 12, 12, getWidth() - 24, 16, juce::Justification::centred);
+    g.drawText ("REDUKCJA WZMOCNIENIA", 12, 12, getWidth() - 24, 16, juce::Justification::centred);
 }
 
 OptoOneAudioProcessorEditor::OptoOneAudioProcessorEditor (OptoOneAudioProcessor& p)
-    : AudioProcessorEditor (&p), processor (p), meter (p), smartAssist (p)
+    : AudioProcessorEditor (&p), processor (p), meter (p), smartAssist (p), analysisPanel (p)
 {
-    setSize (760, 580);
+    setSize (920, 700);
     setResizable (true, true);
-    setResizeLimits (650, 580, 1100, 760);
+    setResizeLimits (760, 650, 1200, 900);
 
     title.setText ("OPTO ONE", juce::dontSendNotification);
     title.setFont (juce::Font (24.0f, juce::Font::bold));
@@ -192,7 +192,7 @@ OptoOneAudioProcessorEditor::OptoOneAudioProcessorEditor (OptoOneAudioProcessor&
     subtitle.setColour (juce::Label::textColourId, secondaryText);
     addAndMakeVisible (subtitle);
     addAndMakeVisible (meter);
-    addAndMakeVisible (smartAssist);
+    addAndMakeVisible (smartAssist);\n    addAndMakeVisible (analysisPanel);\n\n    presetBox.addItem ("Własne ustawienia", 1);\n    presetBox.addItem ("Wokal – naturalny", 2);\n    presetBox.addItem ("Bas – stabilny", 3);\n    presetBox.addItem ("Mix Bus – klej", 4);\n    presetBox.setSelectedId (1, juce::dontSendNotification);\n    presetBox.setColour (juce::ComboBox::backgroundColourId, panel);\n    presetBox.setColour (juce::ComboBox::textColourId, primaryText);\n    presetBox.onChange = [this] { applyPreset (presetBox.getSelectedId()); };\n    addAndMakeVisible (presetBox);
 
     configureKnob (peakReduction, peakLabel, "PEAK REDUCTION");
     configureKnob (gain, gainLabel, "GAIN");
@@ -274,9 +274,135 @@ void OptoOneAudioProcessorEditor::resized()
         sliders[i]->setBounds (column);
     }
 
-    modeLabel.setBounds (area.removeFromLeft (48).withHeight (28));
+    smartAssist.setBounds (area.removeFromTop (65));\n    area.removeFromTop (8);\n    analysisPanel.setBounds (area.removeFromTop (juce::jmax (160, area.getHeight())));\n\n    modeLabel.setBounds (area.removeFromLeft (48).withHeight (28));
     mode.setBounds (area.removeFromLeft (130).withHeight (30));
     area.removeFromLeft (16);
     oversamplingLabel.setBounds (area.removeFromLeft (100).withHeight (28));
     oversampling.setBounds (area.removeFromLeft (90).withHeight (30));
+}
+
+
+void OptoOneAudioProcessorEditor::applyPreset (int presetId)
+{
+    auto set = [this] (const juce::String& id, float value)
+    {
+        if (auto* parameter = processor.parameters.getParameter (id))
+            parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+    };
+
+    if (presetId == 2) { set ("peakReduction", 38.0f); set ("gain", 51.0f); set ("drive", 12.0f); set ("mix", 100.0f); set ("stereoLink", 100.0f); }
+    else if (presetId == 3) { set ("peakReduction", 45.0f); set ("gain", 52.0f); set ("drive", 16.0f); set ("mix", 100.0f); set ("stereoLink", 100.0f); }
+    else if (presetId == 4) { set ("peakReduction", 30.0f); set ("gain", 50.0f); set ("drive", 18.0f); set ("mix", 80.0f); set ("stereoLink", 100.0f); }
+}
+
+RecordingAnalysisPanel::RecordingAnalysisPanel (OptoOneAudioProcessor& p) : processor (p)
+{
+    titleLabel.setText ("ANALIZA NAGRANIA", juce::dontSendNotification);
+    titleLabel.setColour (juce::Label::textColourId, primaryText);
+    titleLabel.setFont (juce::Font (14.0f, juce::Font::bold));
+    addAndMakeVisible (titleLabel);
+
+    metricsLabel.setColour (juce::Label::textColourId, secondaryText);
+    metricsLabel.setFont (juce::Font (11.0f));
+    metricsLabel.setJustificationType (juce::Justification::topLeft);
+    addAndMakeVisible (metricsLabel);
+
+    recommendationLabel.setColour (juce::Label::textColourId, primaryText);
+    recommendationLabel.setFont (juce::Font (12.0f));
+    recommendationLabel.setJustificationType (juce::Justification::topLeft);
+    recommendationLabel.setMinimumHorizontalScale (0.8f);
+    addAndMakeVisible (recommendationLabel);
+
+    hintLabel.setText ("Analiza obejmuje sygnał przepuszczony przez wtyczkę podczas odtwarzania.", juce::dontSendNotification);
+    hintLabel.setColour (juce::Label::textColourId, secondaryText);
+    hintLabel.setFont (juce::Font (10.0f));
+    addAndMakeVisible (hintLabel);
+
+    analyseButton.setColour (juce::TextButton::buttonColourId, accent);
+    analyseButton.setColour (juce::TextButton::textColourOffId, background);
+    analyseButton.onClick = [this]
+    {
+        if (processor.getRecordingAnalysis().active)
+            processor.stopRecordingAnalysis();
+        else
+            processor.startRecordingAnalysis();
+    };
+    addAndMakeVisible (analyseButton);
+
+    applyButton.setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (67, 76, 82));
+    applyButton.setColour (juce::TextButton::textColourOffId, primaryText);
+    applyButton.onClick = [this] { applyRecommendations(); };
+    applyButton.setEnabled (false);
+    addAndMakeVisible (applyButton);
+    startTimerHz (4);
+}
+
+void RecordingAnalysisPanel::resized()
+{
+    auto area = getLocalBounds().reduced (12);
+    auto top = area.removeFromTop (26);
+    titleLabel.setBounds (top.removeFromLeft (220));
+    analyseButton.setBounds (top.removeFromRight (150).reduced (0, 1));
+    area.removeFromTop (6);
+    metricsLabel.setBounds (area.removeFromTop (42));
+    area.removeFromTop (4);
+    recommendationLabel.setBounds (area.removeFromTop (juce::jmax (48, area.getHeight() - 34)));
+    hintLabel.setBounds (area.removeFromBottom (18));
+    applyButton.setBounds (area.removeFromBottom (28).removeFromLeft (190));
+}
+
+void RecordingAnalysisPanel::paint (juce::Graphics& g)
+{
+    g.setColour (panel);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), 12.0f);
+    g.setColour (accent.withAlpha (0.75f));
+    g.fillRoundedRectangle (8.0f, 10.0f, 3.0f, getHeight() - 20.0f, 1.5f);
+}
+
+void RecordingAnalysisPanel::timerCallback()
+{
+    const auto s = processor.getRecordingAnalysis();
+    analyseButton.setButtonText (s.active ? "Zakończ analizę" : (s.hasData ? "Analizuj ponownie" : "Rozpocznij analizę"));
+    if (! s.hasData)
+    {
+        metricsText = s.active ? "Oczekiwanie na sygnał audio…" : "Brak zebranych danych. Uruchom odtwarzanie i rozpocznij analizę.";
+        recommendationText = "Po zebraniu materiału pojawią się propozycje Peak Reduction, Gain, Drive i Stereo Link.";
+        recommendationsReady = false;
+    }
+    else
+    {
+        metricsText = "Czas: " + juce::String (s.durationSeconds, 1) + " s    Peak: " + juce::String (s.peakDb, 1)
+            + " dBFS    RMS: " + juce::String (s.rmsDb, 1) + " dBFS    Crest: " + juce::String (s.crestDb, 1)
+            + " dB    Korelacja L/R: " + juce::String (s.stereoCorrelation, 2);
+
+        suggestedPeak = juce::jlimit (25.0f, 55.0f, 34.0f + (s.crestDb - 10.0f) * 1.35f);
+        suggestedGain = juce::jlimit (42.0f, 58.0f, 50.0f + (-20.0f - s.rmsDb) * 0.45f);
+        suggestedDrive = s.crestDb < 8.0f ? 10.0f : (s.crestDb > 14.0f ? 14.0f : 18.0f);
+        suggestedLink = s.stereoCorrelation < 0.25f ? 100.0f : 90.0f;
+
+        recommendationText = "Propozycja startowa: Peak Reduction " + juce::String (suggestedPeak, 0)
+            + " / Gain " + juce::String (suggestedGain, 0) + " / Drive " + juce::String (suggestedDrive, 0)
+            + " / Stereo Link " + juce::String (suggestedLink, 0) + ". "
+            + (s.crestDb > 14.0f ? "Materiał ma duże transjenty — zacznij od umiarkowanej kompresji, aby zachować atak."
+                                 : "Dynamika materiału pozwala rozpocząć od łagodnego, kontrolowanego wyrównania.");
+        recommendationsReady = ! s.active && s.durationSeconds >= 1.0f;
+    }
+    metricsLabel.setText (metricsText, juce::dontSendNotification);
+    recommendationLabel.setText (recommendationText, juce::dontSendNotification);
+    applyButton.setEnabled (recommendationsReady);
+}
+
+void RecordingAnalysisPanel::applyRecommendations()
+{
+    if (! recommendationsReady)
+        return;
+    auto set = [this] (const juce::String& id, float value)
+    {
+        if (auto* parameter = processor.parameters.getParameter (id))
+            parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+    };
+    set ("peakReduction", suggestedPeak);
+    set ("gain", suggestedGain);
+    set ("drive", suggestedDrive);
+    set ("stereoLink", suggestedLink);
 }
