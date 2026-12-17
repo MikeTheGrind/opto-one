@@ -70,7 +70,10 @@ private:
 
     OptoOneAudioProcessor& processor;
     GainReductionMeter meter;
-    SmartAssistPanel smartAssist;\n    RecordingAnalysisPanel analysisPanel;\n    juce::ComboBox presetBox;\n    juce::TextButton savePresetButton { "Zapisz preset" };\n    void applyPreset (int presetId);
+    SmartAssistPanel smartAssist;
+    RecordingAnalysisPanel analysisPanel;
+    juce::ComboBox presetBox;
+    void applyPreset (int presetId);
     juce::Slider peakReduction, gain, mix, drive, stereoLink;
     juce::ComboBox mode, oversampling;
     juce::Label title, subtitle, peakLabel, gainLabel, mixLabel, driveLabel, linkLabel, modeLabel, oversamplingLabel;
