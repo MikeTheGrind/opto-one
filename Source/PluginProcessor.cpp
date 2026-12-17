@@ -98,7 +98,9 @@ void OptoOneAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
 }
 
 void OptoOneAudioProcessor::releaseResources()
-{}
+{
+    recordingAnalysis.stop();
+}
 
 bool OptoOneAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
