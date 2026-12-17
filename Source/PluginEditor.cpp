@@ -343,6 +343,12 @@ RecordingAnalysisPanel::RecordingAnalysisPanel (OptoOneAudioProcessor& p) : proc
     applyButton.onClick = [this] { applyRecommendations(); };
     applyButton.setEnabled (false);
     addAndMakeVisible (applyButton);
+
+    previewButton.setColour (juce::TextButton::buttonColourId, juce::Colour::fromRGB (45, 51, 57));
+    previewButton.setColour (juce::TextButton::textColourOffId, primaryText);
+    previewButton.onClick = [this] { togglePreview(); };
+    previewButton.setEnabled (false);
+    addAndMakeVisible (previewButton);
     startTimerHz (4);
 }
 
@@ -357,7 +363,10 @@ void RecordingAnalysisPanel::resized()
     area.removeFromTop (4);
     recommendationLabel.setBounds (area.removeFromTop (juce::jmax (48, area.getHeight() - 34)));
     hintLabel.setBounds (area.removeFromBottom (18));
-    applyButton.setBounds (area.removeFromBottom (28).removeFromLeft (190));
+    auto actions = area.removeFromBottom (28);
+    applyButton.setBounds (actions.removeFromLeft (190));
+    actions.removeFromLeft (8);
+    previewButton.setBounds (actions.removeFromLeft (145));
 }
 
 void RecordingAnalysisPanel::paint (juce::Graphics& g)
@@ -399,19 +408,51 @@ void RecordingAnalysisPanel::timerCallback()
     metricsLabel.setText (metricsText, juce::dontSendNotification);
     recommendationLabel.setText (recommendationText, juce::dontSendNotification);
     applyButton.setEnabled (recommendationsReady);
+    previewButton.setEnabled (recommendationsReady);
+    previewButton.setButtonText (previewing ? "Przywróć A" : "Podgląd A/B");
+}
+
+void RecordingAnalysisPanel::setParameters (float peak, float gain, float drive, float link)
+{
+    auto set = [this] (const juce::String& id, float value)
+    {
+        if (auto* parameter = processor.parameters.getParameter (id))
+            parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+    };
+    set ("peakReduction", peak);
+    set ("gain", gain);
+    set ("drive", drive);
+    set ("stereoLink", link);
+}
+
+void RecordingAnalysisPanel::togglePreview()
+{
+    if (! recommendationsReady)
+        return;
+
+    if (! previewing)
+    {
+        savedPeak = processor.parameters.getRawParameterValue ("peakReduction")->load();
+        savedGain = processor.parameters.getRawParameterValue ("gain")->load();
+        savedDrive = processor.parameters.getRawParameterValue ("drive")->load();
+        savedLink = processor.parameters.getRawParameterValue ("stereoLink")->load();
+        setParameters (suggestedPeak, suggestedGain, suggestedDrive, suggestedLink);
+        previewing = true;
+    }
+    else
+    {
+        setParameters (savedPeak, savedGain, savedDrive, savedLink);
+        previewing = false;
+    }
+    previewButton.setButtonText (previewing ? "Przywróć A" : "Podgląd A/B");
 }
 
 void RecordingAnalysisPanel::applyRecommendations()
 {
     if (! recommendationsReady)
         return;
-    auto set = [this] (const juce::String& id, float value)
-    {
-        if (auto* parameter = processor.parameters.getParameter (id))
-            parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
-    };
-    set ("peakReduction", suggestedPeak);
-    set ("gain", suggestedGain);
-    set ("drive", suggestedDrive);
-    set ("stereoLink", suggestedLink);
+    if (! previewing)
+        setParameters (suggestedPeak, suggestedGain, suggestedDrive, suggestedLink);
+    previewing = false;
+    previewButton.setButtonText ("Podgląd A/B");
 }
