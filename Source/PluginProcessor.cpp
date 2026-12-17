@@ -20,6 +20,7 @@ constexpr auto noiseLevelId = "noiseLevel";
 constexpr auto oversamplingId = "oversampling";
 
 float dbToGain (float db) noexcept { return std::pow (10.0f, db / 20.0f); }
+float levelToDb (float value) noexcept { return value > 1.0e-8f ? 20.0f * std::log10 (value) : -160.0f; }
 }
 
 OptoOneAudioProcessor::OptoOneAudioProcessor()
@@ -90,6 +91,10 @@ void OptoOneAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     output4xRight.prepare (sampleRate * 4.0, 0x2468aceu);
     smoothedMeterDb = 0.0f;
     gainReductionMeterDb.store (0.0f, std::memory_order_relaxed);
+    inputPeakDb.store (-100.0f, std::memory_order_relaxed);
+    outputPeakDb.store (-100.0f, std::memory_order_relaxed);
+    inputRmsDb.store (-100.0f, std::memory_order_relaxed);
+    outputRmsDb.store (-100.0f, std::memory_order_relaxed);
 }
 
 void OptoOneAudioProcessor::releaseResources()
@@ -120,6 +125,14 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         dryInputBuffer.copyFrom (channel, 0, buffer, channel, 0, samples);
     }
 
+    float inputPeak = 0.0f, inputSquareSum = 0.0f;
+    for (int channel = 0; channel < channels; ++channel)
+        for (int sample = 0; sample < samples; ++sample)
+        {
+            const auto value = inputBuffer.getReadPointer (channel)[sample];
+            inputPeak = std::max (inputPeak, std::abs (value));
+            inputSquareSum += value * value;
+        }
     const auto peakReduction = parameters.getRawParameterValue (peakReductionId)->load() / 100.0f;
     const auto gainControl = parameters.getRawParameterValue (gainId)->load() / 100.0f;
     const auto mix = parameters.getRawParameterValue (mixId)->load() / 100.0f;
@@ -245,6 +258,19 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         latencyCompensationWriteIndex = (write + 1) % compensationSize;
     }
 
+    float outputPeak = 0.0f, outputSquareSum = 0.0f;
+    for (int channel = 0; channel < channels; ++channel)
+        for (int sample = 0; sample < samples; ++sample)
+        {
+            const auto value = buffer.getReadPointer (channel)[sample];
+            outputPeak = std::max (outputPeak, std::abs (value));
+            outputSquareSum += value * value;
+        }
+    const auto sampleCount = static_cast<float> (juce::jmax (1, channels * samples));
+    inputPeakDb.store (levelToDb (inputPeak), std::memory_order_relaxed);
+    outputPeakDb.store (levelToDb (outputPeak), std::memory_order_relaxed);
+    inputRmsDb.store (levelToDb (std::sqrt (inputSquareSum / sampleCount)), std::memory_order_relaxed);
+    outputRmsDb.store (levelToDb (std::sqrt (outputSquareSum / sampleCount)), std::memory_order_relaxed);
     gainReductionMeterDb.store (smoothedMeterDb, std::memory_order_relaxed);
 }
 
