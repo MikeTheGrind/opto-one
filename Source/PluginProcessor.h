@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "DSP/StereoOptoEngine.h"
 #include "DSP/AnalogOutputStage.h"
+#include "DSP/RecordingAnalysis.h"
 
 #include <atomic>
 
@@ -38,6 +39,9 @@ public:
     float getOutputPeakDb() const noexcept { return outputPeakDb.load (std::memory_order_relaxed); }
     float getInputRmsDb() const noexcept { return inputRmsDb.load (std::memory_order_relaxed); }
     float getOutputRmsDb() const noexcept { return outputRmsDb.load (std::memory_order_relaxed); }
+    void startRecordingAnalysis() noexcept { recordingAnalysis.start(); }
+    void stopRecordingAnalysis() noexcept { recordingAnalysis.stop(); }
+    opto::RecordingAnalysis::Snapshot getRecordingAnalysis() const noexcept { return recordingAnalysis.getSnapshot(); }
 
 private:
     juce::AudioBuffer<float> inputBuffer, dryInputBuffer, wetOutputBuffer, dryOutputBuffer;
@@ -58,6 +62,7 @@ private:
     std::atomic<float> gainReductionMeterDb { 0.0f };
     std::atomic<float> inputPeakDb { -100.0f }, outputPeakDb { -100.0f };
     std::atomic<float> inputRmsDb { -100.0f }, outputRmsDb { -100.0f };
+    opto::RecordingAnalysis recordingAnalysis;
     float smoothedMeterDb = 0.0f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OptoOneAudioProcessor)
 };
