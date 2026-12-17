@@ -23,6 +23,12 @@ public:
 
     void start() noexcept
     {
+        publishedHasData.store (false, std::memory_order_release);
+        publishedPeakDb.store (-100.0f, std::memory_order_relaxed);
+        publishedRmsDb.store (-100.0f, std::memory_order_relaxed);
+        publishedCrestDb.store (0.0f, std::memory_order_relaxed);
+        publishedCorrelation.store (1.0f, std::memory_order_relaxed);
+        publishedDuration.store (0.0f, std::memory_order_relaxed);
         resetRequested.store (true, std::memory_order_release);
         active.store (true, std::memory_order_release);
     }
