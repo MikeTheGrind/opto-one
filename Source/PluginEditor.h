@@ -23,8 +23,8 @@ public:
 private:
     void timerCallback() override;
     OptoOneAudioProcessor& processor;
-    juce::String headline { "Listening to your signal..." };
-    juce::String detail { "Play audio to receive context-aware mix suggestions." };
+    juce::String headline { "Oczekiwanie na sygnał audio..." };
+    juce::String detail { "Odtwórz materiał, aby otrzymać wskazówki dotyczące miksu." };
     juce::Colour statusColour;
     int candidateRule = -1;
     int stableTicks = 0;
