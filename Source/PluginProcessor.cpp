@@ -124,6 +124,7 @@ void OptoOneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         inputBuffer.copyFrom (channel, 0, buffer, channel, 0, samples);
         dryInputBuffer.copyFrom (channel, 0, buffer, channel, 0, samples);
     }
+    recordingAnalysis.process (inputBuffer, channels, samples, getSampleRate());
 
     float inputPeak = 0.0f, inputSquareSum = 0.0f;
     for (int channel = 0; channel < channels; ++channel)
