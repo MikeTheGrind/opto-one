@@ -43,6 +43,7 @@ target_sources(OPTO_ONE PRIVATE
     Source/DSP/OptoEnvelope.h
     Source/DSP/StereoOptoEngine.h
     Source/DSP/AnalogOutputStage.h
+    Source/DSP/RecordingAnalysis.h
 )
 
 target_compile_features(OPTO_ONE PRIVATE cxx_std_20)
